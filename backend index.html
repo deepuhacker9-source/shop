@@ -1,0 +1,497 @@
+// server.js - Main Backend Server for Borgelle Restaurant
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+require('dotenv').config();
+
+const app = express();
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// MongoDB Connection
+mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/borgelle_restaurant', {
+    useNewUrlParser: true,
+    useUnifiedTopology: true
+})
+.then(() => console.log('MongoDB Connected'))
+.catch(err => console.log('MongoDB Connection Error:', err));
+
+// ==================== MODELS ====================
+
+// Menu Item Schema
+const menuItemSchema = new mongoose.Schema({
+    name: { type: String, required: true },
+    description: String,
+    price: { type: Number, required: true },
+    category: { type: String, enum: ['burger', 'chicken', 'salad', 'drinks', 'sides'], required: true },
+    image: String,
+    available: { type: Boolean, default: true },
+    isSignature: { type: Boolean, default: false }
+}, { timestamps: true });
+
+const MenuItem = mongoose.model('MenuItem', menuItemSchema);
+
+// Order Schema
+const orderSchema = new mongoose.Schema({
+    customerName: { type: String, required: true },
+    customerEmail: { type: String, required: true },
+    customerPhone: { type: String, required: true },
+    items: [{
+        menuItem: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem' },
+        quantity: { type: Number, required: true },
+        price: { type: Number, required: true }
+    }],
+    totalAmount: { type: Number, required: true },
+    status: { 
+        type: String, 
+        enum: ['pending', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled'],
+        default: 'pending'
+    },
+    orderType: { type: String, enum: ['dine-in', 'takeout', 'delivery'], required: true },
+    specialInstructions: String,
+    deliveryAddress: String
+}, { timestamps: true });
+
+const Order = mongoose.model('Order', orderSchema);
+
+// Reservation Schema
+const reservationSchema = new mongoose.Schema({
+    customerName: { type: String, required: true },
+    customerEmail: { type: String, required: true },
+    customerPhone: { type: String, required: true },
+    date: { type: Date, required: true },
+    time: { type: String, required: true },
+    numberOfGuests: { type: Number, required: true },
+    specialRequests: String,
+    status: {
+        type: String,
+        enum: ['pending', 'confirmed', 'cancelled', 'completed'],
+        default: 'pending'
+    }
+}, { timestamps: true });
+
+const Reservation = mongoose.model('Reservation', reservationSchema);
+
+// Review Schema
+const reviewSchema = new mongoose.Schema({
+    customerName: { type: String, required: true },
+    customerEmail: { type: String, required: true },
+    rating: { type: Number, min: 1, max: 5, required: true },
+    comment: { type: String, required: true },
+    approved: { type: Boolean, default: false }
+}, { timestamps: true });
+
+const Review = mongoose.model('Review', reviewSchema);
+
+// User Schema (for admin)
+const userSchema = new mongoose.Schema({
+    name: String,
+    email: { type: String, required: true, unique: true },
+    password: { type: String, required: true },
+    role: { type: String, enum: ['admin', 'staff', 'customer'], default: 'customer' }
+}, { timestamps: true });
+
+const User = mongoose.model('User', userSchema);
+
+// ==================== MIDDLEWARE ====================
+
+// Authentication Middleware
+const authenticateToken = (req, res, next) => {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (!token) {
+        return res.status(401).json({ message: 'Access token required' });
+    }
+
+    jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key', (err, user) => {
+        if (err) return res.status(403).json({ message: 'Invalid token' });
+        req.user = user;
+        next();
+    });
+};
+
+// Admin Authorization Middleware
+const authorizeAdmin = (req, res, next) => {
+    if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'Admin access required' });
+    }
+    next();
+};
+
+// ==================== ROUTES ====================
+
+// ===== AUTH ROUTES =====
+app.post('/api/auth/register', async (req, res) => {
+    try {
+        const { name, email, password, role } = req.body;
+
+        // Check if user exists
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({ message: 'User already exists' });
+        }
+
+        // Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Create user
+        const user = new User({
+            name,
+            email,
+            password: hashedPassword,
+            role: role || 'customer'
+        });
+
+        await user.save();
+
+        res.status(201).json({ message: 'User registered successfully' });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        // Find user
+        const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(400).json({ message: 'Invalid credentials' });
+        }
+
+        // Check password
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            return res.status(400).json({ message: 'Invalid credentials' });
+        }
+
+        // Create token
+        const token = jwt.sign(
+            { id: user._id, email: user.email, role: user.role },
+            process.env.JWT_SECRET || 'your-secret-key',
+            { expiresIn: '24h' }
+        );
+
+        res.json({
+            token,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// ===== MENU ROUTES =====
+
+// Get all menu items
+app.get('/api/menu', async (req, res) => {
+    try {
+        const { category, signature } = req.query;
+        let query = { available: true };
+
+        if (category) query.category = category;
+        if (signature === 'true') query.isSignature = true;
+
+        const menuItems = await MenuItem.find(query);
+        res.json(menuItems);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Get single menu item
+app.get('/api/menu/:id', async (req, res) => {
+    try {
+        const menuItem = await MenuItem.findById(req.params.id);
+        if (!menuItem) {
+            return res.status(404).json({ message: 'Menu item not found' });
+        }
+        res.json(menuItem);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Create menu item (Admin only)
+app.post('/api/menu', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const menuItem = new MenuItem(req.body);
+        await menuItem.save();
+        res.status(201).json(menuItem);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Update menu item (Admin only)
+app.put('/api/menu/:id', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const menuItem = await MenuItem.findByIdAndUpdate(
+            req.params.id,
+            req.body,
+            { new: true, runValidators: true }
+        );
+        if (!menuItem) {
+            return res.status(404).json({ message: 'Menu item not found' });
+        }
+        res.json(menuItem);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Delete menu item (Admin only)
+app.delete('/api/menu/:id', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const menuItem = await MenuItem.findByIdAndDelete(req.params.id);
+        if (!menuItem) {
+            return res.status(404).json({ message: 'Menu item not found' });
+        }
+        res.json({ message: 'Menu item deleted successfully' });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// ===== ORDER ROUTES =====
+
+// Create order
+app.post('/api/orders', async (req, res) => {
+    try {
+        const order = new Order(req.body);
+        await order.save();
+        await order.populate('items.menuItem');
+        res.status(201).json(order);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Get all orders (Admin only)
+app.get('/api/orders', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const { status } = req.query;
+        let query = {};
+        if (status) query.status = status;
+
+        const orders = await Order.find(query)
+            .populate('items.menuItem')
+            .sort({ createdAt: -1 });
+        res.json(orders);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Get single order
+app.get('/api/orders/:id', async (req, res) => {
+    try {
+        const order = await Order.findById(req.params.id).populate('items.menuItem');
+        if (!order) {
+            return res.status(404).json({ message: 'Order not found' });
+        }
+        res.json(order);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Update order status (Admin only)
+app.patch('/api/orders/:id/status', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const { status } = req.body;
+        const order = await Order.findByIdAndUpdate(
+            req.params.id,
+            { status },
+            { new: true }
+        ).populate('items.menuItem');
+        
+        if (!order) {
+            return res.status(404).json({ message: 'Order not found' });
+        }
+        res.json(order);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// ===== RESERVATION ROUTES =====
+
+// Create reservation
+app.post('/api/reservations', async (req, res) => {
+    try {
+        const reservation = new Reservation(req.body);
+        await reservation.save();
+        res.status(201).json(reservation);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Get all reservations (Admin only)
+app.get('/api/reservations', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const { status, date } = req.query;
+        let query = {};
+        
+        if (status) query.status = status;
+        if (date) {
+            const startDate = new Date(date);
+            const endDate = new Date(date);
+            endDate.setDate(endDate.getDate() + 1);
+            query.date = { $gte: startDate, $lt: endDate };
+        }
+
+        const reservations = await Reservation.find(query).sort({ date: 1, time: 1 });
+        res.json(reservations);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Get single reservation
+app.get('/api/reservations/:id', async (req, res) => {
+    try {
+        const reservation = await Reservation.findById(req.params.id);
+        if (!reservation) {
+            return res.status(404).json({ message: 'Reservation not found' });
+        }
+        res.json(reservation);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Update reservation status (Admin only)
+app.patch('/api/reservations/:id/status', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const { status } = req.body;
+        const reservation = await Reservation.findByIdAndUpdate(
+            req.params.id,
+            { status },
+            { new: true }
+        );
+        
+        if (!reservation) {
+            return res.status(404).json({ message: 'Reservation not found' });
+        }
+        res.json(reservation);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// ===== REVIEW ROUTES =====
+
+// Get approved reviews
+app.get('/api/reviews', async (req, res) => {
+    try {
+        const reviews = await Review.find({ approved: true }).sort({ createdAt: -1 });
+        res.json(reviews);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Create review
+app.post('/api/reviews', async (req, res) => {
+    try {
+        const review = new Review(req.body);
+        await review.save();
+        res.status(201).json({ message: 'Review submitted for approval', review });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Get all reviews (Admin only)
+app.get('/api/reviews/all', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const reviews = await Review.find().sort({ createdAt: -1 });
+        res.json(reviews);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Approve review (Admin only)
+app.patch('/api/reviews/:id/approve', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const review = await Review.findByIdAndUpdate(
+            req.params.id,
+            { approved: true },
+            { new: true }
+        );
+        
+        if (!review) {
+            return res.status(404).json({ message: 'Review not found' });
+        }
+        res.json(review);
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// Delete review (Admin only)
+app.delete('/api/reviews/:id', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const review = await Review.findByIdAndDelete(req.params.id);
+        if (!review) {
+            return res.status(404).json({ message: 'Review not found' });
+        }
+        res.json({ message: 'Review deleted successfully' });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// ===== ANALYTICS ROUTES (Admin only) =====
+
+app.get('/api/analytics/dashboard', authenticateToken, authorizeAdmin, async (req, res) => {
+    try {
+        const totalOrders = await Order.countDocuments();
+        const totalRevenue = await Order.aggregate([
+            { $group: { _id: null, total: { $sum: '$totalAmount' } } }
+        ]);
+        const pendingOrders = await Order.countDocuments({ status: 'pending' });
+        const totalReservations = await Reservation.countDocuments();
+        const pendingReservations = await Reservation.countDocuments({ status: 'pending' });
+        const approvedReviews = await Review.countDocuments({ approved: true });
+        const pendingReviews = await Review.countDocuments({ approved: false });
+
+        res.json({
+            totalOrders,
+            totalRevenue: totalRevenue[0]?.total || 0,
+            pendingOrders,
+            totalReservations,
+            pendingReservations,
+            approvedReviews,
+            pendingReviews
+        });
+    } catch (error) {
+        res.status(500).json({ message: 'Server error', error: error.message });
+    }
+});
+
+// ===== ROOT ROUTE =====
+app.get('/', (req, res) => {
+    res.json({ message: 'Borgelle Restaurant API is running!' });
+});
+
+// Start Server
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+});

@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Borgelle Restaurant - Where Flavor Meets Elegance</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #0a0a0a;
+            color: #ffffff;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* Hero Section */
+        .hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 90vh;
+            padding: 60px 0;
+            gap: 60px;
+        }
+
+        .hero-content {
+            flex: 1;
+            max-width: 600px;
+        }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            font-weight: 700;
+            line-height: 1.1;
+            margin-bottom: 20px;
+            letter-spacing: -1px;
+        }
+
+        .hero-tagline {
+            font-size: 1.5rem;
+            font-style: italic;
+            color: #cccccc;
+            margin-bottom: 40px;
+        }
+
+        .hero-buttons {
+            display: flex;
+            gap: 20px;
+        }
+
+        .btn {
+            padding: 16px 36px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background-color: #f5a623;
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            background-color: #ff8800;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(245, 166, 35, 0.3);
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            color: #fff;
+            border: 2px solid #fff;
+        }
+
+        .btn-secondary:hover {
+            background-color: #fff;
+            color: #000;
+            transform: translateY(-2px);
+        }
+
+        .hero-image {
+            flex: 1;
+            position: relative;
+        }
+
+        .hero-image img {
+            width: 100%;
+            max-width: 550px;
+            height: auto;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .fries-accent {
+            position: absolute;
+            top: -30px;
+            left: -50px;
+            width: 150px;
+            opacity: 0.8;
+        }
+
+        /* Signature Dishes Section */
+        .signature-section {
+            padding: 100px 0;
+        }
+
+        .section-title {
+            text-align: center;
+            font-size: 3rem;
+            font-weight: 700;
+            margin-bottom: 60px;
+            letter-spacing: -1px;
+        }
+
+        .dishes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 30px;
+            margin-bottom: 80px;
+        }
+
+        .dish-card {
+            background-color: #1a1a1a;
+            border-radius: 16px;
+            overflow: hidden;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .dish-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 40px rgba(245, 166, 35, 0.2);
+        }
+
+        .dish-image {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            background-color: #2a2a2a;
+        }
+
+        .dish-info {
+            padding: 25px;
+        }
+
+        .dish-name {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .dish-price {
+            font-size: 1.3rem;
+            color: #f5a623;
+            margin-bottom: 20px;
+        }
+
+        .btn-order {
+            width: 100%;
+            padding: 12px;
+            background-color: #f5a623;
+            color: #000;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-order:hover {
+            background-color: #ff8800;
+            transform: scale(1.05);
+        }
+
+        /* Special Offers & Reviews Section */
+        .content-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            margin-bottom: 100px;
+        }
+
+        .special-offers {
+            background: linear-gradient(135deg, #f5a623 0%, #ff8800 100%);
+            padding: 50px;
+            border-radius: 20px;
+            color: #000;
+        }
+
+        .special-offers h2 {
+            font-size: 2.5rem;
+            margin-bottom: 25px;
+        }
+
+        .special-offers p {
+            font-size: 1.3rem;
+            font-weight: 500;
+        }
+
+        .reviews-section h2 {
+            font-size: 2.5rem;
+            margin-bottom: 30px;
+        }
+
+        .review {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: #1a1a1a;
+            border-radius: 12px;
+        }
+
+        .review-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #444;
+            flex-shrink: 0;
+        }
+
+        .review-content h3 {
+            font-size: 1.2rem;
+            margin-bottom: 8px;
+        }
+
+        .stars {
+            color: #f5a623;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+
+        .review-text {
+            color: #ccc;
+            font-style: italic;
+        }
+
+        /* Reservation Section */
+        .reservation-section {
+            padding: 100px 0;
+            text-align: center;
+        }
+
+        .reservation-section h2 {
+            font-size: 3.5rem;
+            margin-bottom: 20px;
+        }
+
+        .reservation-section p {
+            font-size: 1.3rem;
+            color: #ccc;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+            .hero {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .hero-content {
+                max-width: 100%;
+            }
+
+            .hero-buttons {
+                justify-content: center;
+            }
+
+            .content-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+
+            .hero-tagline {
+                font-size: 1.2rem;
+            }
+
+            .section-title {
+                font-size: 2rem;
+            }
+
+            .dishes-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .reservation-section h2 {
+                font-size: 2.5rem;
+            }
+
+            .hero-buttons {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container" style="display: flex; align-items: center; gap: 60px; flex-wrap: wrap;">
+            <div class="hero-content">
+                <h1>WELCOME<br>TO BORGELLE<br>RESTAURANT</h1>
+                <p class="hero-tagline">Where Flavor Meets Elegance</p>
+                <div class="hero-buttons">
+                    <button class="btn btn-primary">View Menu</button>
+                    <button class="btn btn-secondary">Book a Table</button>
+                </div>
+            </div>
+            <div class="hero-image">
+                <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 400'%3E%3Crect fill='%232a2a2a' width='500' height='400'/%3E%3Ccircle cx='250' cy='200' r='120' fill='%23654321'/%3E%3Cellipse cx='250' cy='130' rx='100' ry='40' fill='%23d4a574'/%3E%3Crect x='150' y='220' width='200' height='20' rx='10' fill='%234a6741'/%3E%3Crect x='170' y='240' width='160' height='12' fill='%23ff6347'/%3E%3Cellipse cx='250' cy='270' rx='110' ry='20' fill='%23654321'/%3E%3Ctext x='250' y='380' text-anchor='middle' fill='%23888' font-size='18' font-family='Arial'%3EDelicious Burger%3C/text%3E%3C/svg%3E" alt="Delicious Cheeseburger">
+            </div>
+        </div>
+    </section>
+
+    <!-- Signature Dishes Section -->
+    <section class="signature-section">
+        <div class="container">
+            <h2 class="section-title">OUR SIGNATURE DISHES</h2>
+            <div class="dishes-grid">
+                <div class="dish-card">
+                    <div class="dish-image" style="background: linear-gradient(135deg, #654321 0%, #4a3520 100%);"></div>
+                    <div class="dish-info">
+                        <h3 class="dish-name">Cheeseburger</h3>
+                        <p class="dish-price">$34</p>
+                        <button class="btn-order">Order Now</button>
+                    </div>
+                </div>
+                <div class="dish-card">
+                    <div class="dish-image" style="background: linear-gradient(135deg, #8b4513 0%, #654321 100%);"></div>
+                    <div class="dish-info">
+                        <h3 class="dish-name">Spicy Chicken</h3>
+                        <p class="dish-price">$53</p>
+                        <button class="btn-order">Order Now</button>
+                    </div>
+                </div>
+                <div class="dish-card">
+                    <div class="dish-image" style="background: linear-gradient(135deg, #ff6347 0%, #ff4500 100%);"></div>
+                    <div class="dish-info">
+                        <h3 class="dish-name">Chicken Burger</h3>
+                        <p class="dish-price">$24</p>
+                        <button class="btn-order">Order Now</button>
+                    </div>
+                </div>
+                <div class="dish-card">
+                    <div class="dish-image" style="background: linear-gradient(135deg, #ff8c00 0%, #ff6347 100%);"></div>
+                    <div class="dish-info">
+                        <h3 class="dish-name">Fruit Salad</h3>
+                        <p class="dish-price">$13</p>
+                        <button class="btn-order">Order Now</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Special Offers & Reviews -->
+            <div class="content-row">
+                <div class="special-offers">
+                    <h2>Special Offers</h2>
+                    <p>Burger + Fries + Drink Combo - $45</p>
+                </div>
+                <div class="reviews-section">
+                    <h2>CUSTOMER REVIEWS</h2>
+                    <div class="review">
+                        <div class="review-avatar"></div>
+                        <div class="review-content">
+                            <h3>Saran M.</h3>
+                            <div class="stars">★★★★★</div>
+                            <p class="review-text">Absolutely delicious! The spicy chicken was my favorite!</p>
+                        </div>
+                    </div>
+                    <div class="review">
+                        <div class="review-avatar"></div>
+                        <div class="review-content">
+                            <h3>John D.</h3>
+                            <div class="stars">★★★★★</div>
+                            <p class="review-text">"Fully a delightful experience. The ambiance and the food were top notch."</p>
+                        </div>
+                    </div>
+                    <div class="review">
+                        <div class="review-avatar"></div>
+                        <div class="review-content">
+                            <h3>Emily R.</h3>
+                            <div class="stars">★★★★★</div>
+                            <p class="review-text">Amazing service and incredible flavors!</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Reservation Section -->
+    <section class="reservation-section">
+        <div class="container">
+            <h2>Make a Reservation</h2>
+            <p>Enjoy a memorable dining experience with us.</p>
+        </div>
+    </section>
+</body>
+</html>
